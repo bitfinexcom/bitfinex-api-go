@@ -375,3 +375,42 @@ func TestOrderMultiOp(t *testing.T) {
 		assert.Equal(t, int64(1568711312683), rsp.MTS)
 	})
 }
+
+func TestOrdersEmptyList(t *testing.T) {
+	httpDo := func(_ *http.Client, _ *http.Request) (*http.Response, error) {
+		return &http.Response{
+			Body:       ioutil.NopCloser(bytes.NewBufferString("[]")),
+			StatusCode: http.StatusOK,
+		}, nil
+	}
+	orders := NewClientWithHttpDo(httpDo).Orders
+
+	for name, query := range map[string]func() (*order.Snapshot, error){
+		"active":  orders.All,
+		"history": orders.AllHistory,
+	} {
+		t.Run(name, func(t *testing.T) {
+			result, err := query()
+			require.NoError(t, err)
+			require.NotNil(t, result)
+			assert.NotNil(t, result.Snapshot)
+			assert.Empty(t, result.Snapshot)
+		})
+	}
+
+	_, err := orders.GetByOrderId(1)
+	assert.Equal(t, common.ErrNotFound, err)
+}
+
+func TestOrdersMalformedList(t *testing.T) {
+	for _, body := range []string{"null", "[[]]"} {
+		httpDo := func(_ *http.Client, _ *http.Request) (*http.Response, error) {
+			return &http.Response{
+				Body:       ioutil.NopCloser(bytes.NewBufferString(body)),
+				StatusCode: http.StatusOK,
+			}, nil
+		}
+		_, err := NewClientWithHttpDo(httpDo).Orders.All()
+		assert.Error(t, err, body)
+	}
+}

@@ -117,14 +117,7 @@ func (s *OrderService) getActiveOrders(symbol string) (*order.Snapshot, error) {
 	if err != nil {
 		return nil, err
 	}
-	os, err := order.SnapshotFromRaw(raw)
-	if err != nil {
-		return nil, err
-	}
-	if os == nil {
-		return &order.Snapshot{}, nil
-	}
-	return os, nil
+	return parseOrderSnapshot(raw)
 }
 
 func (s *OrderService) getHistoricalOrders(symbol string) (*order.Snapshot, error) {
@@ -136,14 +129,15 @@ func (s *OrderService) getHistoricalOrders(symbol string) (*order.Snapshot, erro
 	if err != nil {
 		return nil, err
 	}
-	os, err := order.SnapshotFromRaw(raw)
-	if err != nil {
-		return nil, err
+	return parseOrderSnapshot(raw)
+}
+
+// An empty REST list is valid even though the websocket parser expects a row.
+func parseOrderSnapshot(raw []interface{}) (*order.Snapshot, error) {
+	if raw != nil && len(raw) == 0 {
+		return &order.Snapshot{Snapshot: []*order.Order{}}, nil
 	}
-	if os == nil {
-		return &order.Snapshot{}, nil
-	}
-	return os, nil
+	return order.SnapshotFromRaw(raw)
 }
 
 // Submit a request to create a new order
